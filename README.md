@@ -2,7 +2,7 @@
 
 ![ci](https://github.com/rajanshxrma/tarmac/actions/workflows/ci.yml/badge.svg)
 
-Event-driven incident dispatch for airport ground ops: two Spring Boot services that only know each other through Kafka. Equipment breaks → `incident-service` takes the report over REST and publishes an event → `dispatch-service` consumes it, assigns a maintenance crew, stores it in MongoDB, and emits an assignment event. Messages that can't be processed go to a dead-letter topic with the failure reason — recorded and queryable, not lost.
+Event-driven incident dispatch for airport ground ops: two Spring Boot services that only know each other through Kafka. Equipment breaks → `incident-service` takes the report over REST and publishes an event → `dispatch-service` consumes it, assigns a maintenance crew, stores it in MongoDB, and emits an assignment event. Messages that can't be processed go to a dead-letter topic with the failure reason: recorded and queryable, not lost.
 
 Java 17 · Spring Boot 3 · Spring Kafka · MongoDB · Docker · Embedded-Kafka + Testcontainers tests
 
@@ -61,12 +61,12 @@ The garbage never blocks the partition, never crashes the consumer, and shows up
 
 ## What's actually being demonstrated
 
-- **Partitioning with intent** — the airport is the message key, so events for one airport stay ordered on one partition, and partition count (3) is the ceiling on consumer parallelism. Ordering where it matters, scale where it doesn't.
-- **At-least-once + idempotency** — the producer runs `acks=all` with idempotence; the consumer treats the event id as the Mongo document id, so redelivery overwrites instead of duplicating. No dedupe bookkeeping.
-- **Retry with backoff, then dead-letter** — transient failures retry 3× exponentially (500ms → 1s → 2s). Unfixable ones (unparseable JSON, events missing required fields) are classified not-retryable and go straight to `incidents.reported.DLT` on the same partition. A DLT watcher persists them with the exception message → `GET /api/v1/deadletters`.
-- **Choreography over orchestration** — dispatch doesn't answer to anyone; it reacts to `incidents.reported` and announces on `incidents.assigned`. Adding a notifications service later means adding a consumer, not changing either existing service.
-- **Contracts without a shared jar** — both services carry their own copy of the event shape (tolerant reader: unknown fields ignored). The upgrade path to a schema registry is documented in the code, not hand-waved.
-- **Honest 202** — the REST intake blocks briefly for the broker ack before answering, so 202 means "durably in Kafka," not "probably."
+- **Partitioning with intent**: the airport is the message key, so events for one airport stay ordered on one partition, and partition count (3) is the ceiling on consumer parallelism. Ordering where it matters, scale where it doesn't.
+- **At-least-once + idempotency**: the producer runs `acks=all` with idempotence; the consumer treats the event id as the Mongo document id, so redelivery overwrites instead of duplicating. No dedupe bookkeeping.
+- **Retry with backoff, then dead-letter**: transient failures retry 3× exponentially (500ms → 1s → 2s). Unfixable ones (unparseable JSON, events missing required fields) are classified not-retryable and go straight to `incidents.reported.DLT` on the same partition. A DLT watcher persists them with the exception message → `GET /api/v1/deadletters`.
+- **Choreography over orchestration**: dispatch doesn't answer to anyone; it reacts to `incidents.reported` and announces on `incidents.assigned`. Adding a notifications service later means adding a consumer, not changing either existing service.
+- **Contracts without a shared jar**, both services carry their own copy of the event shape (tolerant reader: unknown fields ignored). The upgrade path to a schema registry is documented in the code, not hand-waved.
+- **Honest 202**: the REST intake blocks briefly for the broker ack before answering, so 202 means "durably in Kafka," not "probably."
 
 ## Services
 
@@ -83,7 +83,7 @@ Dispatch API: `GET /api/v1/incidents` (`?airport=`, `?severity=`), `GET /api/v1/
 mvn verify
 ```
 
-incident-service boots against an **embedded Kafka broker** (no Docker needed) — a test consumer proves the event really landed, right key, right payload. dispatch-service runs the full choreography against embedded Kafka plus a **real MongoDB via Testcontainers**: good event → stored + assigned + re-emitted; garbage + structurally-invalid events → both in the DLT with reasons, neither stored, partition unblocked. Crew assignment rules are pinned by plain unit tests.
+incident-service boots against an **embedded Kafka broker** (no Docker needed): a test consumer proves the event really landed, right key, right payload. dispatch-service runs the full choreography against embedded Kafka plus a **real MongoDB via Testcontainers**: good event → stored + assigned + re-emitted; garbage + structurally-invalid events → both in the DLT with reasons, neither stored, partition unblocked. Crew assignment rules are pinned by plain unit tests.
 
 ## Layout
 

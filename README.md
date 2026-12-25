@@ -99,3 +99,5 @@ dispatch-service/
   domain/ repository/ api/   Mongo documents, queries, REST
 docker-compose.yml   kafka (KRaft) + mongo + both services
 ```
+
+If this was useful to you, a star on the repo helps other people find it.
